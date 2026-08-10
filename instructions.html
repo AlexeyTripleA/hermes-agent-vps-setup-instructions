@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hermes Agent на своём сервере — шпаргалка</title>
+<style>
+:root{
+  --bg:#0b0d12; --panel:#12161f; --panel2:#1a1f2b; --line:#252c3a;
+  --txt:#e8ebf2; --dim:#8b95ab; --dim2:#5f6980;
+  --acc:#8b7cff; --acc-soft:rgba(139,124,255,.14);
+  --warn:#fbbf24; --warn-soft:rgba(251,191,36,.10);
+  --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","Inter",Roboto,Helvetica,Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--txt);font-family:var(--sans);font-size:16px;line-height:1.55;-webkit-font-smoothing:antialiased}
+a{color:var(--acc);text-decoration:none}
+a:hover{text-decoration:underline}
+.wrap{max-width:1040px;margin:0 auto;padding:0 20px 70px}
+
+header{padding:40px 0 8px}
+.kicker{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--acc);font-weight:700}
+h1{font-size:clamp(26px,4vw,38px);line-height:1.15;margin:12px 0 10px;letter-spacing:-.02em}
+.lead{color:var(--dim);font-size:15px;max-width:70ch;margin:0}
+
+.cols{display:grid;grid-template-columns:200px 1fr;gap:34px;align-items:start;margin-top:30px}
+nav.toc{position:sticky;top:18px;max-height:calc(100vh - 36px);overflow:auto}
+nav.toc ol{list-style:none;margin:0;padding:0}
+nav.toc a{display:flex;gap:9px;align-items:baseline;padding:6px 9px;border-radius:8px;color:var(--dim);
+  font-size:13.5px;line-height:1.35;border-left:2px solid transparent;transition:color .15s,background .15s}
+nav.toc a:hover{background:var(--panel);color:var(--txt);text-decoration:none}
+nav.toc a.cur{background:var(--panel);color:var(--txt);border-left-color:var(--acc)}
+nav.toc a.cur .n{color:var(--acc)}
+nav.toc a .n{font-variant-numeric:tabular-nums;color:var(--dim2);min-width:14px}
+
+.step{margin-bottom:38px;scroll-margin-top:16px}
+.step h2{display:flex;gap:12px;align-items:baseline;margin:0 0 16px;font-size:20px;letter-spacing:-.01em;line-height:1.3}
+.step h2 .num{flex:none;width:28px;height:28px;border-radius:8px;background:var(--panel2);color:var(--dim);
+  display:inline-grid;place-items:center;font-size:13.5px;font-weight:700;font-variant-numeric:tabular-nums;align-self:flex-start}
+
+.item{margin:0 0 14px}
+.item:last-child{margin-bottom:0}
+
+.note{color:var(--dim);font-size:15px;padding-left:13px;border-left:2px solid var(--line)}
+
+.warn{display:flex;gap:10px;background:var(--warn-soft);border-left:2px solid var(--warn);
+  border-radius:0 9px 9px 0;padding:11px 14px;font-size:14.5px;color:#f2e3c0}
+.warn .ic{flex:none;color:var(--warn);font-weight:700}
+
+.block{background:var(--panel);border:1px solid var(--line);border-radius:11px;overflow:hidden}
+.block.prompt{border-left:2px solid var(--acc);border-radius:0 11px 11px 0}
+.block .lab{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 13px;border-bottom:1px solid var(--line);
+  font-size:13px;color:var(--dim)}
+.block.prompt .lab{color:var(--acc);font-weight:600;text-transform:uppercase;letter-spacing:.04em;font-size:12px}
+.block .os{font-size:11px;padding:1px 7px;border-radius:99px;background:var(--panel2);color:var(--dim2);text-transform:none;letter-spacing:0}
+.block code,.block .ptxt{display:block;padding:12px 13px;font-family:var(--mono);font-size:13.5px;line-height:1.6;
+  white-space:pre-wrap;word-break:break-word;color:#d7dcea;background:var(--bg)}
+.block.prompt .ptxt{color:var(--txt);font-size:14px}
+.block .sub{padding:10px 13px;border-top:1px solid var(--line);color:var(--dim2);font-size:13.5px}
+
+.copy{margin-left:auto;background:var(--panel2);border:1px solid var(--line);color:var(--dim);
+  border-radius:7px;padding:4px 10px;font:inherit;font-size:12.5px;cursor:pointer;transition:.15s;
+  text-transform:none;letter-spacing:0;font-weight:400}
+.copy:hover{color:var(--txt);border-color:var(--acc)}
+.copy.ok{color:#4ade80;border-color:#4ade80}
+
+footer{margin-top:44px;padding-top:20px;border-top:1px solid var(--line);color:var(--dim2);font-size:13.5px}
+
+#toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);background:var(--panel2);
+  border:1px solid var(--line);color:var(--txt);padding:10px 18px;border-radius:10px;font-size:14px;
+  opacity:0;pointer-events:none;transition:.22s;z-index:50}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+
+@media(max-width:860px){
+  .cols{grid-template-columns:1fr;gap:18px}
+  nav.toc{position:static;max-height:none}
+  nav.toc ol{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px}
+  nav.toc a{white-space:nowrap;border-left:0;border-bottom:2px solid transparent;border-radius:8px 8px 0 0}
+  nav.toc a.cur{border-left:0;border-bottom-color:var(--acc)}
+  header{padding-top:26px}
+}
+@media print{
+  body{background:#fff;color:#000}
+  nav.toc,.copy,#toast{display:none}
+  .cols{display:block}
+  .block,.note,.warn{border-color:#ccc;background:#fff}
+  .block code,.block .ptxt{background:#f6f6f8;color:#000}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="kicker">Годный Вайбкодинг</div>
+    <h1 id="title"></h1>
+    <p class="lead" id="lead"></p>
+  </header>
+
+  <div class="cols">
+    <nav class="toc"><ol id="toc"></ol></nav>
+    <main id="steps"></main>
+  </div>
+
+  <footer id="foot"></footer>
+</div>
+
+<div id="toast"></div>
+
+<script type="application/json" id="payload">{"meta": {"title": "Настройка Hermes Agent на облачном сервере", "lead": "В командах замените IP_СЕРВЕРА на IP из письма хостера. hermes-server — короткое имя сервера из ~/.ssh/config.", "footer": "Годный Вайбкодинг"}, "steps": [{"num": 1, "id": "rent", "title": "Арендовать сервер", "items": [{"type": "note", "text": "Ubuntu 24.04, 2 ядра / 4 ГБ RAM / 20 ГБ диска — младший тариф с такими характеристиками. Хостер любой. IP и root-пароль придут в письме."}, {"type": "command", "label": "Первый вход — по паролю из письма", "text": "ssh root@IP_СЕРВЕРА"}]}, {"num": 2, "id": "ssh-key", "title": "Вход по ключу вместо пароля", "items": [{"type": "command", "label": "1. Создать ключ — одинаково на macOS, Linux и Windows (PowerShell)", "text": "ssh-keygen -t ed25519 -f ~/.ssh/hermes-server -C \"hermes-server\"", "note": "Флаг -f задаёт путь и имя. Без него ssh-keygen спросит путь, и голое имя файла положит ключ в текущую папку, а не в ~/.ssh/."}, {"type": "command", "label": "2. Отправить ключ на сервер", "os": "macOS / Linux", "text": "ssh-copy-id -i ~/.ssh/hermes-server.pub root@IP_СЕРВЕРА", "note": "Ключ указываем явно. Без -i ssh-copy-id отправит либо все ключи из ssh-agent, либо самый свежий файл вида ~/.ssh/id*.pub."}, {"type": "command", "label": "2. То же самое, ssh-copy-id в Windows нет", "os": "Windows", "text": "type $env:USERPROFILE\\.ssh\\hermes-server.pub | ssh root@IP_СЕРВЕРА \"umask 077; mkdir -p ~/.ssh; cat >> ~/.ssh/authorized_keys\""}, {"type": "command", "label": "3. Проверить, что пускает без пароля", "text": "ssh -i ~/.ssh/hermes-server root@IP_СЕРВЕРА"}, {"type": "command", "label": "4. Создать файл ~/.ssh/config (Windows: C:\\Users\\Имя\\.ssh\\config, без расширения)", "text": "Host hermes-server\n    HostName IP_СЕРВЕРА\n    User root\n    IdentityFile ~/.ssh/hermes-server\n    IdentitiesOnly yes\n    LocalForward 9119 localhost:9119", "note": "LocalForward пробрасывает порт панели с сервера к вам на компьютер — понадобится на шаге 5. Наружу при этом не торчит ничего."}, {"type": "command", "label": "5. Теперь подключение выглядит так", "text": "ssh hermes-server"}, {"type": "command", "label": "Если файл заводить не хочется — тот же туннель одной командой", "text": "ssh -N -L 9119:127.0.0.1:9119 root@IP_СЕРВЕРА"}, {"type": "warn", "text": "Второе SSH-подключение к тому же серверу ругнётся, что порт 9119 занят. Это нормально: туннель держит первое окно."}]}, {"num": 3, "id": "install", "title": "Поставить Гермеса", "items": [{"type": "command", "label": "1. Подключиться к серверу", "text": "ssh hermes-server"}, {"type": "command", "label": "2. Установка", "text": "curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash"}, {"type": "command", "label": "3. Перезагрузить шелл, чтобы команда появилась", "text": "source ~/.bashrc"}, {"type": "command", "label": "4. Мастер настройки — провайдер и инструменты", "text": "hermes setup"}, {"type": "prompt", "label": "Если установка упала — агенту на своём компьютере (Claude Code, Codex)", "text": "Зайди по SSH на сервер IP=IP_СЕРВЕРА, пользователь=root.\nТам пытались поставить Hermes Agent командой:\ncurl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash\n\n1. Разберись, на каком шаге сломалось — вывод и логи в ~/.hermes/logs/\n2. Проверь git, curl, xz-utils\n3. Почини и доведи установку до конца\n4. Прогони `hermes doctor` и покажи результат\n5. Ничего не удаляй без подтверждения, конфиги не перезаписывай"}]}, {"num": 4, "id": "gateway", "title": "Гейтвей системным сервисом — это и есть агент 24/7", "items": [{"type": "note", "text": "hermes gateway — отвечает в мессенджерах. hermes dashboard — панель в браузере. Третьего процесса нет: hermes serve — та же панель без веб-интерфейса."}, {"type": "command", "label": "1. Открыть сессию с агентом прямо на сервере", "text": "hermes"}, {"type": "prompt", "label": "2. В этой сессии — просим настроить гейтвей", "text": "Поставь гейтвей системным сервисом и запусти его. Сервис должен переживать выход из SSH и перезагрузку сервера.\n\nПотом покажи мне: что сервис в автозапуске и что сейчас он running."}, {"type": "warn", "text": "Гейтвей на сервере должен быть системным сервисом (--system). Пользовательский привязан к вашему входу в систему и гаснет вместе с SSH-сессией. Уже поставили без флага — sudo loginctl enable-linger $USER. На своём компьютере флаг наоборот не нужен."}, {"type": "command", "label": "То же самое руками", "text": "hermes gateway install --system\nhermes gateway start --system\nhermes gateway status --system   # ждём running"}]}, {"num": 5, "id": "dashboard", "title": "Панель в браузере", "items": [{"type": "prompt", "label": "В сессии с агентом на сервере", "text": "Заведи себе рабочую папку ~/workspace и работай в ней, не в ~/.hermes.\nПодними панель на 127.0.0.1:9119 системным сервисом с автоперезапуском.\nПрогони hermes doctor.\n\nПотом покажи мне: статус обоих сервисов и что панель реально отвечает кодом 200."}, {"type": "note", "text": "Открыть в браузере на своём компьютере http://localhost:9119 — панель приезжает через SSH-туннель. Работает, пока открыто окно с ssh hermes-server."}, {"type": "prompt", "label": "Если панель не поднялась", "text": "Панель не поднялась — разберись, почини, покажи статус и что она отвечает кодом 200."}]}, {"num": 6, "id": "selfsetup", "title": "Агент донастраивает себя", "items": [{"type": "prompt", "label": "В сессии с агентом на сервере", "text": "Настрой себя по моим требованиям. Иди по шагам, после каждого показывай, что именно поменял:\n\n1. Поставь на сервере мой часовой пояс — Москва. Сейчас там UTC\n2. Проверь, что и гейтвей, и панель стоят в автозапуске, а не просто сейчас работают\n3. Заведи ротацию логов, чтобы они не съели диск за месяц\n4. Перезапусти гейтвей, чтобы настройки подхватились\n5. Прогони hermes doctor и покажи вывод целиком\n\nФайл .env не трогай — ключи я введу сам."}, {"type": "note", "text": "Ключи вводятся руками, в панели на localhost:9119 → вкладка API Keys: ключ провайдера модели (если работаете по своему API-ключу) и токены мессенджеров, когда дойдёте до них. Агенту запись в .env и auth.json запрещена — сам он их не пропишет."}, {"type": "warn", "text": "Свежий сервер живёт по Гринвичу. Не поправить сейчас — задача «каждое утро в девять» придёт в полночь."}, {"type": "warn", "text": "Правка конфига не применяется к уже запущенному процессу — рестарт гейтвея просите в том же промпте."}, {"type": "prompt", "label": "Проверка вместо доверия — модель может отчитаться об изменении, которого не было", "text": "Покажи hermes config show и hermes doctor. Я хочу видеть, что реально поменялось."}, {"type": "command", "label": "То же самое руками — часовой пояс", "text": "timedatectl set-timezone Europe/Moscow\ntimedatectl\nhermes doctor"}, {"type": "warn", "text": "Не ограничивайте агенту корень записи (HERMES_WRITE_SAFE_ROOT) папкой проекта: он не сможет писать в свою домашнюю папку, и «настрой себя сам» отвалится."}]}, {"num": 7, "id": "hardening", "title": "Закрыть вход по паролю", "items": [{"type": "warn", "text": "Сначала страховка: откройте ВТОРОЕ окно терминала, подключитесь в нём (ssh hermes-server) и не закрывайте, пока не проверите вход в третьем, новом окне."}, {"type": "prompt", "label": "В сессии с агентом на сервере", "text": "Закрой вход по паролю и по root-паролю. Учти довесок конфига на облачных образах.\nПокажи, что реально применилось.\n\nЯ держу второе окно открытым."}, {"type": "note", "text": "Засада: на облачных образах в /etc/ssh/sshd_config.d/ лежит 50-cloud-init.conf с PasswordAuthentication yes, а SSH берёт ПЕРВОЕ встреченное значение. Свой файл кладётся с префиксом 00, а не 99."}, {"type": "command", "label": "Проверка в НОВОМ окне — только после неё закрываем страховочное", "text": "ssh hermes-server"}, {"type": "command", "label": "То же самое руками", "text": "printf 'PasswordAuthentication no\\nPermitRootLogin prohibit-password\\n' > /etc/ssh/sshd_config.d/00-hardening.conf\nsshd -t                 # проверка синтаксиса ДО перезапуска\nsystemctl restart ssh\nsshd -T | grep -i passwordauthentication   # должно быть: no\nls /etc/ssh/sshd_config.d/"}]}, {"num": 8, "id": "reboot", "title": "Ребут и проверка", "items": [{"type": "command", "label": "Перезагрузить сервер", "text": "reboot"}, {"type": "note", "text": "Подождать минуту, зайти обратно (ssh hermes-server) и открыть http://localhost:9119. Оба сервиса должны подняться сами — руками их никто не запускал."}, {"type": "prompt", "label": "Если после ребута что-то не поднялось", "text": "Панель не поднялась после ребута — разберись, почини, покажи статус."}, {"type": "command", "label": "То же самое руками — посмотреть, что не встало", "text": "systemctl status hermes-gateway hermes-dashboard\njournalctl -u hermes-dashboard -n 50 --no-pager"}]}]}</script>
+<script>
+(function(){
+"use strict";
+var DATA = JSON.parse(document.getElementById('payload').textContent);
+
+function esc(s){ return String(s).replace(/[&<>"]/g,function(c){
+  return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+function el(html){ var d=document.createElement('div'); d.innerHTML=html.trim(); return d.firstChild; }
+
+var toastT;
+function toast(msg){
+  var t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show');
+  clearTimeout(toastT); toastT=setTimeout(function(){ t.classList.remove('show'); },1500);
+}
+function copy(text,btn){
+  function done(){
+    if(btn){ var old=btn.textContent; btn.textContent='Скопировано'; btn.classList.add('ok');
+      setTimeout(function(){ btn.textContent=old; btn.classList.remove('ok'); },1400); }
+    toast('Скопировано в буфер');
+  }
+  if(navigator.clipboard && window.isSecureContext){
+    navigator.clipboard.writeText(text).then(done,function(){ fallback(text,done); });
+  } else { fallback(text,done); }
+}
+function fallback(text,cb){
+  var ta=document.createElement('textarea'); ta.value=text;
+  ta.style.cssText='position:fixed;left:-9999px;top:0'; document.body.appendChild(ta); ta.select();
+  try{ document.execCommand('copy'); cb(); }catch(e){ toast('Не вышло скопировать — выделите вручную'); }
+  document.body.removeChild(ta);
+}
+
+document.getElementById('title').textContent = DATA.meta.title || '';
+document.getElementById('lead').textContent = DATA.meta.lead || '';
+document.title = DATA.meta.title || document.title;
+
+function itemHTML(it){
+  if(it.type==='note') return '<div class="item note">'+esc(it.text)+'</div>';
+  if(it.type==='warn') return '<div class="item warn"><span class="ic">!</span><div>'+esc(it.text)+'</div></div>';
+  if(it.type==='prompt'){
+    return '<div class="item block prompt" data-raw="'+esc(it.text)+'">'
+      + '<div class="lab">'+esc(it.label||'Промпт агенту')
+      + '<button class="copy">Скопировать</button></div>'
+      + '<div class="ptxt">'+esc(it.text)+'</div>'
+      + (it.note ? '<div class="sub">'+esc(it.note)+'</div>' : '')
+      + '</div>';
+  }
+  if(it.type==='command'){
+    return '<div class="item block" data-raw="'+esc(it.text)+'">'
+      + '<div class="lab">'+esc(it.label||'')
+      + (it.os ? '<span class="os">'+esc(it.os)+'</span>' : '')
+      + '<button class="copy">Скопировать</button></div>'
+      + '<code>'+esc(it.text)+'</code>'
+      + (it.note ? '<div class="sub">'+esc(it.note)+'</div>' : '')
+      + '</div>';
+  }
+  return '';
+}
+
+var stepsBox=document.getElementById('steps'), tocBox=document.getElementById('toc');
+var sections=[], links=[];
+DATA.steps.forEach(function(s){
+  var sec = el('<section class="step" id="s-'+s.id+'">'
+    + '<h2><span class="num">'+s.num+'</span><span>'+esc(s.title)+'</span></h2>'
+    + (s.items||[]).map(itemHTML).join('')
+    + '</section>');
+  var li = el('<li><a href="#s-'+s.id+'"><span class="n">'+s.num+'</span><span>'+esc(s.title)+'</span></a></li>');
+  stepsBox.appendChild(sec);
+  tocBox.appendChild(li);
+  sections.push(sec); links.push(li.querySelector('a'));
+});
+
+/* ---------- подсветка текущего шага при скролле ---------- */
+var nav=document.querySelector('nav.toc'), cur=-1, ticking=false;
+function keepVisible(a){
+  var nb=nav.getBoundingClientRect(), ab=a.getBoundingClientRect();
+  if(nav.scrollHeight > nav.clientHeight + 4){
+    if(ab.top < nb.top) nav.scrollTop -= (nb.top - ab.top) + 8;
+    else if(ab.bottom > nb.bottom) nav.scrollTop += (ab.bottom - nb.bottom) + 8;
+  }
+  var ol=nav.firstElementChild;
+  if(ol && ol.scrollWidth > ol.clientWidth + 4){
+    var ob=ol.getBoundingClientRect();
+    if(ab.left < ob.left) ol.scrollLeft -= (ob.left - ab.left) + 8;
+    else if(ab.right > ob.right) ol.scrollLeft += (ab.right - ob.right) + 8;
+  }
+}
+function spy(){
+  ticking=false;
+  var y=window.pageYOffset, i=0;
+  if(y + window.innerHeight >= document.documentElement.scrollHeight - 4){
+    i = sections.length - 1;                       /* докрутили до низа */
+  } else {
+    for(var k=0;k<sections.length;k++){
+      if(sections[k].getBoundingClientRect().top - 110 <= 0) i=k; else break;
+    }
+  }
+  if(i===cur) return;
+  if(links[cur]) links[cur].classList.remove('cur');
+  cur=i; links[cur].classList.add('cur'); keepVisible(links[cur]);
+}
+window.addEventListener('scroll',function(){
+  if(!ticking){ ticking=true; requestAnimationFrame(spy); }
+},{passive:true});
+window.addEventListener('resize',spy);
+spy();
+
+document.addEventListener('click',function(e){
+  var b=e.target.closest('.copy'); if(!b) return;
+  copy(b.closest('.block').dataset.raw, b);
+});
+
+document.getElementById('foot').textContent = DATA.meta.footer || '';
+})();
+</script>
+</body>
+</html>
