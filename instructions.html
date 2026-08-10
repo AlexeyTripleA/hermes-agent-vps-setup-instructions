@@ -66,7 +66,26 @@ nav.toc a .n{font-variant-numeric:tabular-nums;color:var(--dim2);min-width:14px}
 .copy:hover{color:var(--txt);border-color:var(--acc)}
 .copy.ok{color:#4ade80;border-color:#4ade80}
 
+.kicker a{color:var(--acc)}
+.badges{display:flex;flex-wrap:wrap;gap:9px;margin-top:16px}
+.tg{display:inline-flex;align-items:center;gap:7px;padding:7px 13px;border-radius:99px;
+  background:var(--acc-soft);border:1px solid var(--line);color:var(--acc);font-size:13.5px;font-weight:600}
+.tg:hover{border-color:var(--acc);text-decoration:none}
+.tg.yt{background:rgba(255,0,0,.10);color:#ff5c5c}
+.tg.yt:hover{border-color:#ff5c5c}
+
+.watch{display:inline-flex;align-items:center;gap:12px;margin-top:22px;padding:12px 20px 12px 14px;
+  border-radius:12px;background:var(--panel);border:1px solid var(--line);border-left:2px solid var(--acc);
+  color:var(--txt);font-weight:600;font-size:15px;transition:border-color .15s,background .15s}
+.watch:hover{background:var(--panel2);border-color:var(--acc);text-decoration:none}
+.watch .play{flex:none;width:34px;height:34px;border-radius:50%;background:var(--acc);color:#0b0d12;
+  display:inline-grid;place-items:center}
+.watch .play svg{margin-left:2px}
+.watch .t{display:flex;flex-direction:column;line-height:1.25}
+.watch .s{color:var(--dim2);font-size:12.5px;font-weight:400;margin-top:2px}
+
 footer{margin-top:44px;padding-top:20px;border-top:1px solid var(--line);color:var(--dim2);font-size:13.5px}
+footer a{font-weight:600}
 
 #toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);background:var(--panel2);
   border:1px solid var(--line);color:var(--txt);padding:10px 18px;border-radius:10px;font-size:14px;
@@ -84,6 +103,7 @@ footer{margin-top:44px;padding-top:20px;border-top:1px solid var(--line);color:v
 @media print{
   body{background:#fff;color:#000}
   nav.toc,.copy,#toast{display:none}
+  .watch{border-color:#ccc}
   .cols{display:block}
   .block,.note,.warn{border-color:#ccc;background:#fff}
   .block code,.block .ptxt{background:#f6f6f8;color:#000}
@@ -93,9 +113,20 @@ footer{margin-top:44px;padding-top:20px;border-top:1px solid var(--line);color:v
 <body>
 <div class="wrap">
   <header>
-    <div class="kicker">Годный Вайбкодинг</div>
+    <div class="kicker"><a href="https://t.me/ValidatedVibe" target="_blank" rel="noopener">Годный Вайбкодинг</a></div>
     <h1 id="title"></h1>
     <p class="lead" id="lead"></p>
+    <div class="badges">
+      <a class="tg" href="https://t.me/ValidatedVibe" target="_blank" rel="noopener">Телеграм Канал Годный Вайбкодинг</a>
+      <a class="tg yt" href="https://www.youtube.com/@AlexeyTripleA" target="_blank" rel="noopener">YouTube канал</a>
+    </div>
+
+    <a class="watch" href="https://youtu.be/kN7yETavUd4" target="_blank" rel="noopener">
+      <span class="play" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M8 5.5v13l11-6.5z"/></svg>
+      </span>
+      <span class="t">Смотреть видеоурок<span class="s">Пошагово, на YouTube</span></span>
+    </a>
   </header>
 
   <div class="cols">
@@ -220,7 +251,10 @@ document.addEventListener('click',function(e){
   copy(b.closest('.block').dataset.raw, b);
 });
 
-document.getElementById('foot').textContent = DATA.meta.footer || '';
+document.getElementById('foot').innerHTML =
+  esc(DATA.meta.footer || '')
+  + ' — <a href="https://t.me/ValidatedVibe" target="_blank" rel="noopener">t.me/ValidatedVibe</a>'
+  + ' · <a href="https://youtu.be/kN7yETavUd4" target="_blank" rel="noopener">видео на YouTube</a>';
 })();
 </script>
 </body>
